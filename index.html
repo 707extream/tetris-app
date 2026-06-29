@@ -136,10 +136,140 @@
   .overlay.hidden { display: none; }
   .overlay .big { font-size: 24px; font-weight: 700; color: var(--accent); }
   .overlay .small { font-size: 14px; color: #b0b0c0; }
+
+  /* 로그인 / 회원가입 바 */
+  .authbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    background: var(--panel);
+    padding: 10px 14px;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    max-width: 540px;
+  }
+
+  .authbar input {
+    padding: 8px 10px;
+    border: 1px solid var(--grid);
+    border-radius: 6px;
+    background: #0f1530;
+    color: var(--text);
+    font-size: 14px;
+    width: 150px;
+  }
+
+  .authbar input::placeholder { color: #6c6c85; }
+
+  .authbar button {
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+
+  .authbar .ghost {
+    background: var(--grid);
+  }
+
+  .authbar .user {
+    font-size: 14px;
+    color: #b0b0c0;
+  }
+
+  .authbar .user b { color: var(--accent); }
+
+  .auth-msg {
+    min-height: 18px;
+    font-size: 13px;
+    color: #ffb3c0;
+    text-align: center;
+  }
+
+  .hidden { display: none; }
+
+  /* 전체 최고점수 카드 */
+  .best .value { font-size: 22px; }
+  .best .who {
+    font-size: 12px;
+    color: #8a8aa0;
+    margin-top: 4px;
+    word-break: break-all;
+  }
+
+  /* 오른쪽 전광판 (전체 순위) */
+  .scoreboard {
+    width: 240px;
+    background: var(--panel);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .scoreboard .label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #8a8aa0;
+    margin-bottom: 10px;
+  }
+
+  .rank-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    max-height: 560px;
+  }
+
+  .rank-list li {
+    display: grid;
+    grid-template-columns: 28px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 6px;
+    border-radius: 6px;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .rank-list li .rk { color: #8a8aa0; text-align: center; font-weight: 700; }
+  .rank-list li .em { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank-list li .sc { color: var(--accent); font-weight: 700; }
+
+  .rank-list li.top1 .rk,
+  .rank-list li.top2 .rk,
+  .rank-list li.top3 .rk { font-size: 15px; }
+  .rank-list li.top1 { background: rgba(240, 200, 0, 0.12); }
+  .rank-list li.top2 { background: rgba(200, 200, 220, 0.10); }
+  .rank-list li.top3 { background: rgba(205, 127, 50, 0.12); }
+
+  .rank-list li.me {
+    outline: 1px solid var(--accent);
+  }
+
+  .rank-empty { color: #6c6c85; font-size: 13px; padding: 10px 4px; }
 </style>
 </head>
 <body>
   <h1>T E T R I S</h1>
+
+  <!-- 로그인 / 회원가입 바 -->
+  <div class="authbar" id="authForm">
+    <input id="email" type="email" placeholder="이메일" autocomplete="username">
+    <input id="password" type="password" placeholder="비밀번호" autocomplete="current-password">
+    <button id="loginBtn">로그인</button>
+    <button id="registerBtn" class="ghost">회원가입</button>
+  </div>
+  <div class="authbar hidden" id="authStatus">
+    <span class="user"><b id="userEmail"></b> 님 환영합니다</span>
+    <button id="logoutBtn" class="ghost">로그아웃</button>
+  </div>
+  <div class="auth-msg" id="authMsg"></div>
+
   <div class="game">
     <div class="canvas-wrap">
       <canvas id="board" width="300" height="600"></canvas>
@@ -150,6 +280,11 @@
     </div>
 
     <div class="sidebar">
+      <div class="card best">
+        <div class="label">🏆 전체 최고점수</div>
+        <div class="value" id="bestScore">0</div>
+        <div class="who" id="bestWho">아직 기록 없음</div>
+      </div>
       <div class="card">
         <div class="label">다음 블록</div>
         <canvas id="next" width="120" height="120"></canvas>
@@ -176,6 +311,14 @@
         <kbd>P</kbd> 일시정지
       </div>
     </div>
+
+    <!-- 오른쪽 전광판: 플레이한 모든 사람의 점수 -->
+    <div class="scoreboard">
+      <div class="label">📋 전체 순위 전광판</div>
+      <ol class="rank-list" id="rankList">
+        <li class="rank-empty">아직 기록이 없습니다</li>
+      </ol>
+    </div>
   </div>
 
 <script>
@@ -197,6 +340,176 @@
   const levelEl = document.getElementById("level");
   const startBtn = document.getElementById("startBtn");
   const overlay = document.getElementById("overlay");
+
+  // 인증 / 최고점수 관련 DOM
+  const authForm = document.getElementById("authForm");
+  const authStatus = document.getElementById("authStatus");
+  const authMsg = document.getElementById("authMsg");
+  const emailInput = document.getElementById("email");
+  const passwordInput = document.getElementById("password");
+  const loginBtn = document.getElementById("loginBtn");
+  const registerBtn = document.getElementById("registerBtn");
+  const logoutBtn = document.getElementById("logoutBtn");
+  const userEmailEl = document.getElementById("userEmail");
+  const bestScoreEl = document.getElementById("bestScore");
+  const bestWhoEl = document.getElementById("bestWho");
+  const rankListEl = document.getElementById("rankList");
+
+  // ── 백엔드 연동 설정 ──────────────────────────────────────────
+  // 백엔드가 이 페이지를 같은 출처에서 서빙하므로 빈 문자열(상대경로)로 충분하다.
+  // 클라우드에 백엔드를 따로 배포한다면 이 값만 그 주소로 바꾸면 된다.
+  // 예: const API_BASE = "https://my-tetris-api.up.railway.app";
+  const API_BASE = "";
+
+  let authToken = localStorage.getItem("tetris_token") || null;
+  let authEmail = localStorage.getItem("tetris_email") || null;
+
+  // 토큰을 자동으로 붙여 요청하는 fetch 헬퍼
+  async function api(path, options = {}) {
+    const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+    if (authToken) headers["Authorization"] = "Bearer " + authToken;
+    const res = await fetch(API_BASE + path, Object.assign({}, options, { headers }));
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok) {
+      const msg = (data && data.detail) ? data.detail : ("오류 (" + res.status + ")");
+      throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+    }
+    return data;
+  }
+
+  function showAuthMsg(text, isError) {
+    authMsg.textContent = text || "";
+    authMsg.style.color = isError ? "#ffb3c0" : "#9be29b";
+  }
+
+  function renderAuthState() {
+    if (authToken && authEmail) {
+      authForm.classList.add("hidden");
+      authStatus.classList.remove("hidden");
+      userEmailEl.textContent = authEmail;
+    } else {
+      authForm.classList.remove("hidden");
+      authStatus.classList.add("hidden");
+    }
+  }
+
+  async function doRegister() {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+    if (!email || !password) { showAuthMsg("이메일과 비밀번호를 입력하세요.", true); return; }
+    try {
+      await api("/api/register", { method: "POST", body: JSON.stringify({ email, password }) });
+      showAuthMsg("회원가입 완료! 이제 로그인하세요.", false);
+    } catch (e) {
+      showAuthMsg(e.message, true);
+    }
+  }
+
+  async function doLogin() {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+    if (!email || !password) { showAuthMsg("이메일과 비밀번호를 입력하세요.", true); return; }
+    try {
+      const data = await api("/api/login", { method: "POST", body: JSON.stringify({ email, password }) });
+      authToken = data.token;
+      authEmail = data.email;
+      localStorage.setItem("tetris_token", authToken);
+      localStorage.setItem("tetris_email", authEmail);
+      passwordInput.value = "";
+      showAuthMsg("");
+      renderAuthState();
+      refreshLeaderboard();   // 내 기록 강조 갱신
+    } catch (e) {
+      showAuthMsg(e.message, true);
+    }
+  }
+
+  async function doLogout() {
+    try { await api("/api/logout", { method: "POST" }); } catch (e) { /* 무시 */ }
+    authToken = null;
+    authEmail = null;
+    localStorage.removeItem("tetris_token");
+    localStorage.removeItem("tetris_email");
+    renderAuthState();
+    refreshLeaderboard();   // 내 기록 강조 해제
+    showAuthMsg("로그아웃 되었습니다.", false);
+  }
+
+  // 전체 최고점수를 가져와 사이드바에 표시
+  async function refreshBestScore() {
+    try {
+      const data = await api("/api/leaderboard/top");
+      bestScoreEl.textContent = data.score || 0;
+      bestWhoEl.textContent = data.email ? data.email : "아직 기록 없음";
+    } catch (e) {
+      bestWhoEl.textContent = "최고점수 불러오기 실패";
+    }
+  }
+
+  // HTML 이스케이프 (이메일 안전 표시)
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+    ));
+  }
+
+  // 전체 순위 전광판 갱신 (플레이한 모든 기록)
+  async function refreshLeaderboard() {
+    try {
+      const rows = await api("/api/leaderboard?limit=100");
+      if (!rows || rows.length === 0) {
+        rankListEl.innerHTML = '<li class="rank-empty">아직 기록이 없습니다</li>';
+        return;
+      }
+      rankListEl.innerHTML = rows.map((r, i) => {
+        const rank = i + 1;
+        const cls = ["", "top1", "top2", "top3"][rank] || "";
+        const mine = (authEmail && r.email === authEmail) ? " me" : "";
+        const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : rank;
+        return '<li class="' + cls + mine + '">' +
+                 '<span class="rk">' + medal + '</span>' +
+                 '<span class="em" title="' + escapeHtml(r.email) + '">' + escapeHtml(r.email) + '</span>' +
+                 '<span class="sc">' + r.score + '</span>' +
+               '</li>';
+      }).join("");
+    } catch (e) {
+      rankListEl.innerHTML = '<li class="rank-empty">전광판 불러오기 실패</li>';
+    }
+  }
+
+  // 게임오버 오버레이를 상태 문구와 함께 표시
+  function showGameOver(statusLine) {
+    overlay.innerHTML =
+      '<div class="big">게임 오버</div>' +
+      '<div class="small">최종 점수: ' + score + '</div>' +
+      '<div class="small">' + statusLine + '</div>';
+    overlay.classList.remove("hidden");
+  }
+
+  // 게임 점수를 백엔드에 저장하고, 끝나면 오버레이/순위를 갱신
+  async function submitScore() {
+    if (!authToken) {
+      showGameOver("로그인이 없어 점수가 저장되지 않았습니다. 다시 시작하려면 버튼을 누르세요");
+      return;
+    }
+    try {
+      await api("/api/scores", {
+        method: "POST",
+        body: JSON.stringify({ score: score, lines: lines, level: level })
+      });
+      showGameOver("✅ 점수 저장 완료! 다시 시작하려면 버튼을 누르세요");
+      await refreshBestScore();
+      await refreshLeaderboard();
+    } catch (e) {
+      showGameOver("⚠️ 점수 저장 실패: " + e.message + " — 다시 시작하려면 버튼을 누르세요");
+    }
+  }
+
+  loginBtn.addEventListener("click", doLogin);
+  registerBtn.addEventListener("click", doRegister);
+  logoutBtn.addEventListener("click", doLogout);
+  passwordInput.addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
 
   // 테트로미노 모양 (회전 가능하도록 행렬로 정의)
   const SHAPES = {
@@ -434,6 +747,12 @@
   }
 
   function startGame() {
+    // 로그인하지 않으면 게임 시작 불가
+    if (!authToken) {
+      showAuthMsg("게임을 하려면 먼저 로그인하세요.", true);
+      emailInput.focus();
+      return;
+    }
     board = emptyBoard();
     score = 0;
     lines = 0;
@@ -458,11 +777,9 @@
     running = false;
     gameOver = true;
     cancelAnimationFrame(rafId);
-    overlay.innerHTML =
-      '<div class="big">게임 오버</div>' +
-      '<div class="small">최종 점수: ' + score + '</div>' +
-      '<div class="small">다시 시작하려면 버튼을 누르세요</div>';
-    overlay.classList.remove("hidden");
+    showGameOver("점수 저장 중...");
+    // 점수를 백엔드에 기록하고 최고점수·전광판 갱신 (끝나면 오버레이 문구가 바뀜)
+    submitScore();
   }
 
   function togglePause() {
@@ -503,6 +820,27 @@
   // 초기 화면 한 번 그리기
   board = emptyBoard();
   draw();
+
+  // 저장된 세션 복원 + 전체 최고점수 표시
+  async function init() {
+    if (authToken) {
+      try {
+        const me = await api("/api/me");   // 토큰 유효성 확인
+        authEmail = me.email;
+        localStorage.setItem("tetris_email", authEmail);
+      } catch (e) {
+        // 토큰 만료/무효 → 정리
+        authToken = null;
+        authEmail = null;
+        localStorage.removeItem("tetris_token");
+        localStorage.removeItem("tetris_email");
+      }
+    }
+    renderAuthState();
+    refreshBestScore();
+    refreshLeaderboard();
+  }
+  init();
 })();
 </script>
 </body>

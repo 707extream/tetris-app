@@ -1,0 +1,8 @@
+# SQLite DB (서버에서 자동 생성, 커밋하지 않음)
+tetris.db
+tetris.db-journal
+
+# Python
+__pycache__/
+*.pyc
+venv/
